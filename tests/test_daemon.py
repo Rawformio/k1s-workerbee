@@ -1397,6 +1397,29 @@ def test_projects_removes_stale_stopped_stack_ingress_route(
     assert item["exposed_route_count"] == 0
 
 
+def test_stack_ingress_podman_control_plane_uses_lima_host_alias(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    monkeypatch.setattr("workerbee.supervisor.resolve_runtime", lambda requested: requested)
+    daemon = WorkerBeeDaemon(state_root=tmp_path, runtime="podman")
+    ingress = GlobalIngress(
+        state_root=tmp_path,
+        runtime="podman",
+        https_port=19443,
+        dashboard_port=18090,
+    ).project_config("alpha")
+    sup = daemon._build_supervisor("alpha", ingress=ingress)  # noqa: SLF001
+
+    sup._write_stack_ingress_sites(controller_port=19109, apishim_port=18446)  # noqa: SLF001
+    text = (ingress.sites_dir / "k1s-stack.caddy").read_text(encoding="utf-8")
+
+    assert "reverse_proxy host.lima.internal:18090" in text
+    assert "reverse_proxy host.lima.internal:19109" in text
+    assert "reverse_proxy https://host.lima.internal:18446" in text
+    assert "host.containers.internal:19109" not in text
+
+
 def test_projects_removes_stack_route_when_only_stack_metadata_exists(
     tmp_path: Path,
     monkeypatch,
@@ -2363,6 +2386,24 @@ def test_global_ingress_writes_explicit_project_imports(tmp_path: Path) -> None:
     assert "import /etc/caddy/projects/alpha/caddy/*.caddy" in text
     assert "import /etc/caddy/projects/beta/caddy/*.caddy" in text
     assert "import /etc/caddy/projects/*/caddy/*.caddy" not in text
+
+
+def test_global_ingress_podman_dashboard_uses_lima_host_alias(tmp_path: Path) -> None:
+    settings = IngressSettings(exposure="lan", base_domain="workerbee.home.arpa")
+    ingress = GlobalIngress(
+        state_root=tmp_path,
+        runtime="podman",
+        https_port=19443,
+        dashboard_port=18090,
+        ingress_settings=settings,
+    )
+    ingress.global_dir.mkdir(parents=True)
+
+    ingress._write_caddyfile(["alpha"])  # noqa: SLF001
+    text = ingress.caddy_file.read_text(encoding="utf-8")
+
+    assert "reverse_proxy host.lima.internal:18090" in text
+    assert "reverse_proxy host.containers.internal:18090" not in text
 
 
 def test_global_ingress_containerd_writes_host_network_https_port(tmp_path: Path) -> None:

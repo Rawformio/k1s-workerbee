@@ -430,6 +430,7 @@ def test_containerd_stop_purge_uses_helper_without_stack_file(
             ae_origin="/site-packages/ae/__init__.py",
         ),
     )
+    monkeypatch.setattr("workerbee.supervisor.resolve_runtime", lambda requested: requested)
     subprocess_calls: list[list[str]] = []
 
     def fake_run(cmd: list[str], **_kwargs) -> SimpleNamespace:

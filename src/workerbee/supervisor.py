@@ -173,6 +173,7 @@ class WorkerBeeSupervisor:
             controller_port=controller_port,
             apishim_port=apishim_port,
             docs_site_source=docs_site_source,
+            stack_runtime=runtime,
         )
         dashboard_url = ingress_urls.get("dashboard") or f"http://127.0.0.1:{controller_port}/dashboard"
 
@@ -988,6 +989,7 @@ class WorkerBeeSupervisor:
             controller_port=info.controller_port,
             apishim_port=info.apishim_port,
             docs_site_source=docs_site_source,
+            stack_runtime=info.runtime,
         )
         if not ingress_urls:
             return info
@@ -1009,6 +1011,7 @@ class WorkerBeeSupervisor:
         controller_port: int,
         apishim_port: int,
         docs_site_source: Path | None = None,
+        stack_runtime: str | None = None,
     ) -> dict[str, str]:
         if not self.ingress:
             return {}
@@ -1022,13 +1025,18 @@ class WorkerBeeSupervisor:
         legacy_dash_host = self.ingress.host("k1s-dash")
         api_host = self.ingress.host("k1s-api")
         docs_host = self.ingress.host("k1s-docs")
+        stack_host_alias = (
+            "host.lima.internal"
+            if str(stack_runtime or self.runtime_requested).lower() == "podman"
+            else self.ingress.host_alias
+        )
         site = self.ingress.sites_dir / "k1s-stack.caddy"
         site.parent.mkdir(parents=True, exist_ok=True)
         asset_proxy = ""
         if self.ingress.dashboard_port:
             asset_proxy = f"""
     handle /static/dash-assets/* {{
-        reverse_proxy {self.ingress.host_alias}:{self.ingress.dashboard_port}
+        reverse_proxy {stack_host_alias}:{self.ingress.dashboard_port}
     }}
 """
         docs_site = ""
@@ -1047,21 +1055,21 @@ https://{controller_host}, https://{legacy_dash_host} {{
     tls internal
 {asset_proxy.rstrip()}
     handle /api/v1* {{
-        reverse_proxy https://{self.ingress.host_alias}:{apishim_port} {{
+        reverse_proxy https://{stack_host_alias}:{apishim_port} {{
             transport http {{
                 tls_insecure_skip_verify
             }}
         }}
     }}
     handle {{
-        reverse_proxy {self.ingress.host_alias}:{controller_port}
+        reverse_proxy {stack_host_alias}:{controller_port}
     }}
 }}
 
 https://{api_host} {{
     header -Strict-Transport-Security
     tls internal
-    reverse_proxy https://{self.ingress.host_alias}:{apishim_port} {{
+    reverse_proxy https://{stack_host_alias}:{apishim_port} {{
         transport http {{
             tls_insecure_skip_verify
         }}

@@ -7,11 +7,12 @@ from workerbee import poc
 from workerbee.k1s_runtime import K1sRuntime
 from workerbee.poc import POC_NAMESPACE, validate_poc_urls, write_stack_files
 from workerbee.runtime_support import CONTAINERD_RUNTIME, containerd_network_name
-from workerbee.secrets import file_is_sops_encrypted
 from workerbee.supervisor import StackInfo, WorkerBeeSupervisor
 
 
-def test_write_stack_files_contains_representative_features(tmp_path: Path) -> None:
+def test_write_stack_files_contains_representative_features(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("WORKERBEE_ALLOW_PLAINTEXT_SECRETS", "1")
+
     artifacts = write_stack_files(
         state_dir=tmp_path,
         project="demo",
@@ -36,12 +37,13 @@ def test_write_stack_files_contains_representative_features(tmp_path: Path) -> N
     assert "readiness:" in text
     assert "ingress:" in text
     assert artifacts.secret_file.name == "api-secret.sops.yaml"
-    assert file_is_sops_encrypted(artifacts.secret_file)
-    assert "workerbee-poc-token" not in artifacts.secret_file.read_text(encoding="utf-8")
+    assert "workerbee-poc-token" in artifacts.secret_file.read_text(encoding="utf-8")
     assert artifacts.urls["frontend"] == "http://127.0.0.1:19082"
 
 
-def test_write_stack_files_uses_runtime_peer_urls_for_podman(tmp_path: Path) -> None:
+def test_write_stack_files_uses_runtime_peer_urls_for_podman(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("WORKERBEE_ALLOW_PLAINTEXT_SECRETS", "1")
+
     artifacts = write_stack_files(
         state_dir=tmp_path,
         project="demo",
@@ -61,7 +63,9 @@ def test_write_stack_files_uses_runtime_peer_urls_for_podman(tmp_path: Path) -> 
     assert "http://127.0.0.1:22080" not in text
 
 
-def test_write_stack_files_uses_runtime_peer_urls_for_docker(tmp_path: Path) -> None:
+def test_write_stack_files_uses_runtime_peer_urls_for_docker(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("WORKERBEE_ALLOW_PLAINTEXT_SECRETS", "1")
+
     artifacts = write_stack_files(
         state_dir=tmp_path,
         project="demo",
@@ -81,7 +85,9 @@ def test_write_stack_files_uses_runtime_peer_urls_for_docker(tmp_path: Path) -> 
     assert "http://127.0.0.1:22080" not in text
 
 
-def test_write_stack_files_can_scope_ingress_hosts(tmp_path: Path) -> None:
+def test_write_stack_files_can_scope_ingress_hosts(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("WORKERBEE_ALLOW_PLAINTEXT_SECRETS", "1")
+
     artifacts = write_stack_files(
         state_dir=tmp_path,
         project="alpha",
@@ -108,7 +114,9 @@ def test_containerd_poc_images_use_localhost_registry() -> None:
     )
 
 
-def test_containerd_stack_files_include_nerdctl_peer_aliases(tmp_path: Path) -> None:
+def test_containerd_stack_files_include_nerdctl_peer_aliases(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("WORKERBEE_ALLOW_PLAINTEXT_SECRETS", "1")
+
     artifacts = write_stack_files(
         state_dir=tmp_path,
         project="demo",

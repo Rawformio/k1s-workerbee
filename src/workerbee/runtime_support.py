@@ -1791,16 +1791,35 @@ def _microk8s_detected() -> bool:
 
 
 def _is_microk8s_containerd_socket(path: Path) -> bool:
-    resolved = path.expanduser().resolve(strict=False)
-    return resolved == MICROK8S_CONTAINERD_SOCKET or (
-        resolved.name == "containerd.sock" and _is_microk8s_path(resolved)
+    candidates = _path_candidates(path)
+    socket_candidates = _path_candidates(MICROK8S_CONTAINERD_SOCKET)
+    return bool(set(candidates) & set(socket_candidates)) or any(
+        candidate.name == "containerd.sock" and _is_microk8s_path(candidate)
+        for candidate in candidates
     )
 
 
 def _is_microk8s_path(path: Path) -> bool:
-    resolved = path.expanduser().resolve(strict=False)
+    return any(
+        _path_is_relative_to(candidate, root)
+        for candidate in _path_candidates(path)
+        for root in _path_candidates(MICROK8S_ROOT)
+    )
+
+
+def _path_candidates(path: Path) -> list[Path]:
+    expanded = path.expanduser()
+    candidates = [expanded]
+    with suppress(OSError):
+        resolved = expanded.resolve(strict=False)
+        if resolved not in candidates:
+            candidates.append(resolved)
+    return candidates
+
+
+def _path_is_relative_to(path: Path, root: Path) -> bool:
     try:
-        resolved.relative_to(MICROK8S_ROOT)
+        path.relative_to(root)
         return True
     except ValueError:
         return False
